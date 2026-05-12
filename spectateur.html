@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Poule Rugby - SPECTATEUR LIVE 🎥</title>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <style>
+    /* Même CSS que page arbitre + adaptations spectateur */
+    .spectateur-mode { background: linear-gradient(135deg, #f4f6f8, #e8f5ee); }
+    .hero-video { max-height: 50vh; border: 3px solid #27ae60 !important; }
+    .status-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; }
+    .status-green { background: #27ae60; animation: pulse 1s infinite; }
+  </style>
+</head>
+<body class="spectateur-mode">
+
+  <header>
+    <h1>Poule Rugby <span class="live-badge">🔴 LIVE</span></h1>
+    <span class="mode-indicator">SPECTATEUR</span>
+  </header>
+
+  <main>
+    <!-- HERO VIDÉO MATCH -->
+    <div class="card hero-video">
+      <div class="card-title">📺 Match en Direct</div>
+      <div class="video-wrapper">
+        <video id="remote-video" autoplay playsinline controls style="background: #111;"></video>
+        <div class="conn-status">
+          <span class="status-dot" id="stream-dot"></span>
+          <span id="stream-status">🔄 Connexion flux...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCORES LIVE -->
+    <div class="card">
+      <div class="card-title">⚡ Classement Live</div>
+      <table id="standings">
+        <thead><tr><th>#</th><th>Équipe</th><th>Points</th></tr></thead>
+        <tbody><!-- Live update --></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script>
+    const peerId = new URLSearchParams(window.location.search).get('peer');
+    let spectatorPeer = null;
+
+    if (peerId) connectSpectateur(peerId);
+
+    function connectSpectateur(hostId) {
+      spectatorPeer = new Peer({ debug: 0 });
+      spectatorPeer.on('open', () => {
+        // 1. VIDEO
+        const call = spectatorPeer.call(hostId);
+        call.on('stream', remoteStream => {
+          document.getElementById('remote-video').srcObject = remoteStream;
+          document.getElementById('stream-status').textContent = '✅ Match Live';
+          document.getElementById('stream-dot').className = 'status-dot status-green';
+        });
+
+        // 2. SCORES LIVE (data sync)
+        const dataConn = spectatorPeer.connect(hostId);
+        dataConn.on('data', data => {
+          // Met à jour tableau scores
+          updateScores(data);
+        });
+      });
+    }
+
+    function updateScores(data) {
+      // Exemple mise à jour classement
+      const tbody = document.querySelector('#standings tbody');
+      tbody.innerHTML = data.teams.map((team, i) => 
+        `<tr><td>${i+1}</td><td>${team}</td><td>${data.scores[i*2] || 0} - ${data.scores[i*2+1] || 0}</td></tr>`
+      ).join('');
+    }
+  </script>
+</body>
+</html>
